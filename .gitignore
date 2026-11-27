@@ -12,3 +12,10 @@ android/app/build/
 *.keystore
 *.apk
 *.aab
+.vercel
+.idea/
+.playwright-cli/
+*.log
+**/output/playwright/
+/package-lock.json
+/satowork/TechShelf Official Website/

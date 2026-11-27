@@ -31,7 +31,11 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
+.env.*
+!.env.example
 .env*.local
+client_secret_*.json
 
 # typescript
 *.tsbuildinfo
@@ -41,3 +45,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Local browser-test artifacts and screenshots (keep locally; do not commit/upload)
+.playwright-cli/

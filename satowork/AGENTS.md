@@ -39,3 +39,23 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## TechShelf quality-control checklist
+
+Before changing the app:
+
+- Inspect the relevant existing routes, components, configuration, and tests before editing.
+- Check Git status and preserve all existing user changes. Do not reset, discard, or overwrite unrelated work.
+- Extend working features and components rather than rebuilding them. Keep the approved TechShelf navy/cyan design, branding, navigation, and behavior.
+- Keep changes inside `satowork/` unless the user explicitly authorizes a different project.
+
+After changing code:
+
+- Run `npx tsc --noEmit` and `npm run lint`.
+- Run `npx expo install --check` when dependencies or Expo configuration change.
+- Run existing automated tests and relevant Expo exports/build checks for the affected platform.
+- For UI changes, inspect the affected route at appropriate mobile and web viewport sizes; check navigation, overflow, loading/error/empty states, and real interactions.
+- Verify the feature at runtime where possible. A successful compile or export alone does not prove user-visible behavior works.
+- Preserve useful local test evidence, but keep generated browser screenshots, traces, logs, and similar artifacts out of Git and EAS build uploads.
+- Report only checks actually run. Distinguish passed, failed, partially tested, and not tested behavior; identify platform, credential, device, and service limitations.
+- List the files changed and explain remaining issues or manual setup. Never expose credential values in output or logs.

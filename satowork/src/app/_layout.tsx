@@ -1,18 +1,150 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import '../global.css';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Appearance, Image, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ClerkProvider } from '@clerk/expo';
+import { tokenCache } from '@clerk/expo/token-cache';
+import { DarkTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+const launchSplashColor = '#030619';
 
-SplashScreen.preventAutoHideAsync();
+function subscribeToHydration() {
+  return () => {};
+}
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function getHydrationSnapshot() {
+  return true;
+}
+
+function getServerHydrationSnapshot() {
+  return Platform.OS !== 'web';
+}
+
+const clerkPublishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim();
+
+function AppRoutes() {
+  const [showLaunchSplash, setShowLaunchSplash] = useState(true);
+  const isHydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getHydrationSnapshot,
+    getServerHydrationSnapshot,
+  );
+  const { width, height } = useWindowDimensions();
+  const pathname = usePathname();
+  const layoutWidth = isHydrated ? width : 390;
+  const layoutHeight = isHydrated ? height : 844;
+  const isVideoPlayerTest = pathname === '/video-player-test';
+  const webScreenWidth = isVideoPlayerTest
+    ? Math.min(layoutWidth, 1280)
+    : Math.min(layoutWidth, (layoutHeight * 852) / 1846);
+  const webScreenHeight = isVideoPlayerTest
+    ? layoutHeight
+    : (webScreenWidth * 1846) / 852;
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+
+    const syncDarkClass = (scheme: 'light' | 'dark' | null) => {
+      document.documentElement.classList.toggle('dark', scheme === 'dark');
+    };
+
+    syncDarkClass(Appearance.getColorScheme());
+    const subscription = Appearance.addChangeListener(({ colorScheme }) =>
+      syncDarkClass(colorScheme),
+    );
+
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    const splashTimer = setTimeout(() => setShowLaunchSplash(false), 6_000);
+    return () => clearTimeout(splashTimer);
+  }, []);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider value={DarkTheme}>
+      <StatusBar style="light" hidden={showLaunchSplash} />
+      <View style={Platform.OS === 'web' ? styles.webViewport : styles.appRoot}>
+        <View
+          style={[
+            styles.deviceScreen,
+            Platform.OS === 'web'
+              ? { width: webScreenWidth, height: webScreenHeight, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }
+              : styles.nativeDeviceScreen,
+          ]}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: '#020d1b' },
+              animation: 'fade',
+            }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="learn" />
+            <Stack.Screen name="explore" />
+          </Stack>
+          {showLaunchSplash && (
+            <View style={styles.launchSplash} accessibilityLabel="TechShelf">
+              <Image
+                source={require('../../assets/images/techshelf-launch-screen.png')}
+                style={styles.launchSplashImage}
+                resizeMode="cover"
+                accessible
+                accessibilityLabel="TechShelf logo"
+              />
+            </View>
+          )}
+        </View>
+      </View>
     </ThemeProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  appRoot: { flex: 1 },
+  webViewport: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#020b16',
+    overflow: 'hidden',
+  },
+  deviceScreen: {
+    backgroundColor: '#020b16',
+    overflow: 'hidden',
+  },
+  nativeDeviceScreen: { flex: 1 },
+  launchSplash: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: launchSplashColor,
+  },
+  launchSplashImage: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
+});
+
+export default function RootLayout() {
+  if (!clerkPublishableKey) {
+    return <AppRoutes />;
+  }
+
+  return (
+    <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache}>
+      <AppRoutes />
+    </ClerkProvider>
   );
 }

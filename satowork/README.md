@@ -1,56 +1,64 @@
-# Welcome to your Expo app 👋
+﻿# TechShelf1.0
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Android-first Expo app for discovering and organizing technology learning videos. YouTube playback uses the official embedded player; YouTube video downloads are not supported.
 
-## Get started
+## Local setup
 
-1. Install dependencies
+### Prerequisites
 
-   ```bash
-   npm install
-   ```
+- Node.js 22.13 or later.
+- Android Studio with an Android SDK and emulator, or a physical Android device.
+- A Clerk application with Native API and Google enabled as a social connection.
+- A Convex deployment when backend sync or YouTube search is being developed.
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+### Install and configure
 
 ```bash
-npm run reset-project
+npm ci
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Copy `.env.example` to `.env.local` and set the Clerk development publishable key and Convex deployment URL. The hosted Expo Go and web development flow can use Clerk's shared development Google credentials. Native Google sign-in in Android development/production builds requires `EXPO_PUBLIC_CLERK_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_CLERK_GOOGLE_ANDROID_CLIENT_ID`; both are public client IDs and the dynamic app config forwards supplied values through `extra` for EAS builds. Add them to each EAS environment used by `eas.json` (`development`, `preview`, and `production`) as needed. Never put Clerk secret keys, Google OAuth client secrets, or the YouTube Data API key in `EXPO_PUBLIC_` variables. Configure the Google Web Client Secret only in Clerk Dashboard.
 
-### Other setup steps
+The login route and authentication UI have been removed. Clerk dependencies, the root provider, token cache, and Expo plugins remain configured for future use. The app now opens directly to the home screen.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Apple is disabled by default. After configuring Apple with Clerk and Apple Developer, set `EXPO_PUBLIC_CLERK_APPLE_ENABLED=true` in the selected environment and rebuild the native app. iOS uses Clerk's native Apple hook; Android uses the hosted Account Portal, and web uses Clerk browser OAuth.
 
-## Learn more
+Start the app in Expo Go for screen and hosted-auth checks:
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+npm start
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Scan the terminal QR code with SDK 58 Expo Go. For native Google sign-in, create and install a new development build after adding Clerk's Google credentials and Native Applications registration, then start its QR server:
 
-## Join the community
+```bash
+npx expo run:android
+npm run start:dev-client
+```
 
-Join our community of developers creating universal apps.
+Build profiles are configured in `eas.json`. After creating the corresponding Android OAuth clients, store the public Web and Android Client IDs in the EAS `development`, `preview`, and `production` environments as appropriate. The Clerk Google Web Client Secret belongs only in the Clerk Dashboard's Google social connection credentials. Example Android builds:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+eas build --profile development --platform android
+eas build --profile production --platform android
+```
+
+## Useful commands
+
+```bash
+npm run lint
+npx tsc --noEmit
+npx expo install --check
+npx expo-doctor
+```
+
+## Main dependencies
+
+- Expo SDK 58, React Native 0.88, Expo Router native tabs, and NativeWind 4.
+- Clerk for identity and Google sign-in; Convex for authenticated backend data and server-side YouTube API calls.
+- SQLite for on-device anonymous data, Expo SecureStore for auth session tokens, and Expo Sharing for inbound shared links.
+- React Native WebView for the official YouTube embedded player.
+- Expo ImagePicker and Localization for profile photos and device-region defaults.
+
+Direct dependency versions are pinned in `package.json` and `package-lock.json`. Keep the Expo SDK-managed packages aligned with SDK 58 using `npx expo install`.
+
