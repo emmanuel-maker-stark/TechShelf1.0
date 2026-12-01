@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { learningCategories } from '@/constants/learning-catalog';
+import { TechShelfTypography } from '@/constants/theme';
 
 export type LibraryCategory = 'all' | string;
 type CategoryTabsProps = { selectedCategory: LibraryCategory; onCategoryChange: (category: LibraryCategory) => void };
@@ -22,5 +23,5 @@ export function CategoryTabs({ selectedCategory, onCategoryChange }: CategoryTab
 const styles = StyleSheet.create({
   wrapper: { width: '100%' }, row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18 },
   tab: { minHeight: 40, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#0b1725', borderWidth: 1, borderColor: '#172637', alignItems: 'center', justifyContent: 'center' },
-  activeTab: { backgroundColor: '#0d2032', borderColor: '#078ff5' }, label: { color: '#d7e0eb', fontSize: 14, fontWeight: '500' }, activeLabel: { color: '#3aa7ff' },
+  activeTab: { backgroundColor: '#0d2032', borderColor: '#078ff5' }, label: { color: '#d7e0eb', ...TechShelfTypography.categoryLabel, fontWeight: '500' }, activeLabel: { color: '#3aa7ff' },
 });
