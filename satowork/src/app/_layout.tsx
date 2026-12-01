@@ -1,8 +1,6 @@
 import '../global.css';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Appearance, Image, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { ClerkProvider } from '@clerk/expo';
-import { tokenCache } from '@clerk/expo/token-cache';
 import { DarkTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
@@ -20,7 +18,6 @@ function getServerHydrationSnapshot() {
   return Platform.OS !== 'web';
 }
 
-const clerkPublishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim();
 
 function AppRoutes() {
   const [showLaunchSplash, setShowLaunchSplash] = useState(true);
@@ -138,13 +135,5 @@ const styles = StyleSheet.create({
 });
 
 export default function RootLayout() {
-  if (!clerkPublishableKey) {
-    return <AppRoutes />;
-  }
-
-  return (
-    <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache}>
-      <AppRoutes />
-    </ClerkProvider>
-  );
+  return <AppRoutes />;
 }

@@ -53,7 +53,6 @@
       "expo-image",
       "expo-status-bar",
       "expo-web-browser",
-      "expo-secure-store",
       "expo-sqlite",
       "expo-localization",
       [
@@ -63,14 +62,7 @@
             "enabled": true
           }
         }
-      ],
-      [
-        "@clerk/expo",
-        {
-          "appleSignIn": false
-        }
-      ],
-      "@clerk/expo-google-signin"
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

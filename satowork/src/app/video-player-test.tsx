@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAuth } from '@clerk/expo';
 import Slider from '@react-native-community/slider';
 import { useEvent } from 'expo';
 import { VideoView, useVideoPlayer } from 'expo-video';
@@ -15,15 +14,32 @@ import { useSafeBack } from '../hooks/use-safe-back';
 // MDN's interactive-examples repository publishes this clip under CC0-1.0.
 const TEST_VIDEO_URL = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
 const HISTORY_KEY_PREFIX = 'techshelf:video-test:history:';
+const TEST_VIDEO_ID = 'mdn-flower-cc0';
+const GUEST_HISTORY_PREFIX = `${HISTORY_KEY_PREFIX}guest:`;
+// Guest progress is isolated by video. Legacy account-scoped keys are preserved, never merged.
+const HISTORY_KEY = `${GUEST_HISTORY_PREFIX}${TEST_VIDEO_ID}`;
 
-type PlaybackRecord = { position: number; duration: number; updatedAt: number };
+type PlaybackRecord = { videoId: string; position: number; duration: number; updatedAt: number };
+
+function parsePlaybackRecord(value: string | null): PlaybackRecord | null {
+  if (!value) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const record = parsed as Partial<PlaybackRecord>;
+    if (record.videoId !== TEST_VIDEO_ID || !Number.isFinite(record.position) || !Number.isFinite(record.duration) || !Number.isFinite(record.updatedAt) || (record.position ?? 0) <= 0) return null;
+    return { videoId: TEST_VIDEO_ID, position: record.position!, duration: record.duration!, updatedAt: record.updatedAt! };
+  } catch {
+    return null;
+  }
+}
 
 const formatTime = (seconds: number) => {
   const safeSeconds = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
   return `${Math.floor(safeSeconds / 60)}:${String(safeSeconds % 60).padStart(2, '0')}`;
 };
 
-function PlayerExperience({ accountId }: { accountId: string }) {
+function PlayerExperience() {
   const { width } = useWindowDimensions();
   const safeBack = useSafeBack('/');
   const player = useVideoPlayer(TEST_VIDEO_URL, (videoPlayer) => {
@@ -39,20 +55,39 @@ function PlayerExperience({ accountId }: { accountId: string }) {
   const position = timeEvent?.currentTime ?? player.currentTime;
   const duration = Number.isFinite(player.duration) ? player.duration : 0;
   const isPlaying = playingEvent?.isPlaying ?? player.playing;
-  const historyKey = `${HISTORY_KEY_PREFIX}${accountId}`;
+  const historyKey = HISTORY_KEY;
   const [savedRecord, setSavedRecord] = useState<PlaybackRecord | null>(null);
   const [volume, setVolume] = useState(1);
   const [playbackRateIndex, setPlaybackRateIndex] = useState(1);
   const [notice, setNotice] = useState('');
   const isWide = width >= 760;
+  const progressWriteCount = useRef(0);
+
+  const persistProgress = useCallback((currentTime: number) => {
+    const currentDuration = player.duration;
+    if (currentTime < 2 || !Number.isFinite(currentDuration) || currentDuration <= 0) return;
+    const record: PlaybackRecord = { videoId: TEST_VIDEO_ID, position: currentTime, duration: currentDuration, updatedAt: Date.now() };
+    progressWriteCount.current += 1;
+    setSavedRecord(record);
+    void AsyncStorage.setItem(historyKey, JSON.stringify(record)).catch(() => setNotice('Playback works, but progress could not be saved on this device.'));
+  }, [historyKey, player]);
 
   useEffect(() => {
     let isMounted = true;
-    AsyncStorage.getItem(historyKey).then((stored) => {
-      if (!stored || !isMounted) return;
-      const parsed = JSON.parse(stored) as PlaybackRecord;
-      if (Number.isFinite(parsed.position) && parsed.position > 0 && isMounted) setSavedRecord(parsed);
-    }).catch(() => {
+    const restoreProgress = async () => {
+      const initialWriteCount = progressWriteCount.current;
+      const stored = await AsyncStorage.getItem(historyKey);
+      const record = parsePlaybackRecord(stored);
+      if (record && isMounted && progressWriteCount.current === initialWriteCount) setSavedRecord(record);
+
+      // Account-scoped and ambiguous legacy guest keys are intentionally left untouched.
+      const keys = await AsyncStorage.getAllKeys();
+      const hasLegacyHistory = keys.some((key) => key.startsWith(HISTORY_KEY_PREFIX) && !key.startsWith(GUEST_HISTORY_PREFIX));
+      if (hasLegacyHistory && isMounted) {
+        setNotice('Older playback history was kept on this device but not restored because its owner cannot be safely confirmed.');
+      }
+    };
+    restoreProgress().catch(() => {
       if (isMounted) setNotice('Saved playback data could not be read on this device.');
     });
     return () => { isMounted = false; };
@@ -60,14 +95,17 @@ function PlayerExperience({ accountId }: { accountId: string }) {
 
   useEffect(() => {
     const subscription = player.addListener('timeUpdate', ({ currentTime }) => {
-      const currentDuration = player.duration;
-      if (currentTime < 2 || !Number.isFinite(currentDuration) || currentDuration <= 0) return;
-      const record = { position: currentTime, duration: currentDuration, updatedAt: Date.now() };
-      setSavedRecord(record);
-      AsyncStorage.setItem(historyKey, JSON.stringify(record)).catch(() => setNotice('Playback works, but progress could not be saved on this device.'));
+      persistProgress(currentTime);
     });
     return () => subscription.remove();
-  }, [historyKey, player]);
+  }, [player, persistProgress]);
+
+  useEffect(() => {
+    const subscription = player.addListener('playingChange', ({ isPlaying: nowPlaying }) => {
+      if (!nowPlaying) persistProgress(player.currentTime);
+    });
+    return () => subscription.remove();
+  }, [player, persistProgress]);
 
   const togglePlayback = useCallback(() => {
     if (player.playing) player.pause();
@@ -100,7 +138,7 @@ function PlayerExperience({ accountId }: { accountId: string }) {
       player.currentTime = 0;
       await AsyncStorage.removeItem(historyKey);
       setSavedRecord(null);
-      setNotice('This device’s saved demo progress was cleared.');
+      setNotice('This demo’s saved playback progress was cleared from this device.');
     } catch {
       setNotice('Could not clear saved progress from this device.');
     }
@@ -208,7 +246,7 @@ function PlayerExperience({ accountId }: { accountId: string }) {
             </View>
             <Pressable onPress={() => void clearProgress()} accessibilityRole="button"><Text style={styles.clearText}>Clear saved progress</Text></Pressable>
           </View>}
-          <Text style={styles.localNote}>Progress is stored locally on this device, scoped to the signed-in Clerk account when available. It does not sync to a cloud account.</Text>
+          <Text style={styles.localNote}>Progress is stored locally on this device. It does not sync to a cloud account.</Text>
           {!!notice && <Text style={styles.notice}>{notice}</Text>}
           <View style={styles.sourceCard}>
             <Text style={styles.sourceTitle}>Sample source and license</Text>
@@ -222,19 +260,8 @@ function PlayerExperience({ accountId }: { accountId: string }) {
   </SafeAreaView>;
 }
 
-const clerkIsConfigured = Boolean(process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim());
-
 export default function VideoPlayerTestScreen() {
-  if (clerkIsConfigured) {
-    return <SignedInPlayerExperience />;
-  }
-  return <PlayerExperience accountId="guest" />;
-}
-
-function SignedInPlayerExperience() {
-  const { userId } = useAuth();
-  const accountId = userId ?? 'signed-out';
-  return <PlayerExperience key={accountId} accountId={accountId} />;
+  return <PlayerExperience />;
 }
 
 const styles = StyleSheet.create({
