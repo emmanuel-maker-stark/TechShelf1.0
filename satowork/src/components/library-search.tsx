@@ -1,5 +1,6 @@
 import { Pressable, StyleProp, StyleSheet, TextInput, View, ViewStyle } from 'react-native';
 import { Search, X } from 'lucide-react-native';
+import { TechShelfTypography } from '@/constants/theme';
 
 export type SearchableLibraryItem = Record<string, unknown>;
 
@@ -19,4 +20,4 @@ export function LibrarySearch({ value, onChangeText, onClear, placeholder = 'Sea
   </View>;
 }
 
-const styles = StyleSheet.create({ container: { minWidth: 0, height: 46, marginHorizontal: 18, borderRadius: 24, backgroundColor: '#101b29', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 14 }, input: { flex: 1, minWidth: 0, color: '#f6f8fc', fontSize: 15, padding: 0, outlineStyle: 'none' } as never });
+const styles = StyleSheet.create({ container: { minWidth: 0, height: 46, marginHorizontal: 18, borderRadius: 24, backgroundColor: '#101b29', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, gap: 14 }, input: { flex: 1, minWidth: 0, color: '#f6f8fc', ...TechShelfTypography.searchInput, padding: 0, outlineStyle: 'none' } as never });
