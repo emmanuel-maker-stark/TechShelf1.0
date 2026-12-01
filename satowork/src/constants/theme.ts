@@ -63,3 +63,13 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+export const TechShelfTypography = {
+  sectionHeading: { fontSize: 14, lineHeight: 19 },
+  featuredTitle: { fontSize: 15, lineHeight: 20 },
+  body: { fontSize: 12, lineHeight: 18 },
+  cardTitle: { fontSize: 12, lineHeight: 16 },
+  searchInput: { fontSize: 12, lineHeight: 17 },
+  categoryLabel: { fontSize: 12, lineHeight: 16 },
+  navigationLabel: { fontSize: 11, lineHeight: 14 },
+} as const;
