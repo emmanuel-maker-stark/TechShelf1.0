@@ -51,7 +51,7 @@ export default function HomeScreen() {
       <Pressable accessibilityRole="button" accessibilityLabel="Home" style={styles.navItem}><Home color="#078ff5" fill="#078ff5" size={25} /><Text style={styles.navActive}>Home</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Explore topics" onPress={() => router.push('/explore')} style={styles.navItem}><Compass color="#f4f6fb" size={25} /><Text style={styles.navText}>Explore</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Library" onPress={() => router.push('/library')} style={styles.navItem}><SquarePlay color="#f4f6fb" size={25} /><Text style={styles.navText}>Library</Text></Pressable>
-      <View style={styles.navItem}><UserRound color="#f4f6fb" size={25} /><Text style={styles.navText}>Profile</Text></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => router.push('/profile')} style={styles.navItem}><UserRound color="#f4f6fb" size={25} /><Text style={styles.navText}>Profile</Text></Pressable>
     </View>
   </SafeAreaView>;
 }

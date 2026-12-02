@@ -1,6 +1,6 @@
 import Slider from '@react-native-community/slider';
 import { useEvent } from 'expo';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import {
   ArrowDownToLine, ArrowLeft, Bookmark, BookmarkCheck, ChevronDown, Clock3, Compass,
@@ -18,6 +18,7 @@ import { TECHSHELF_APP_FRAME_ASPECT } from '@/constants/app-frame';
 import { learningCategories } from '@/constants/learning-catalog';
 import { categoryForVideo, techShelfVideoCatalog, type TechShelfVideo } from '@/constants/video-catalog';
 import { useLibraryData, type Playlist } from '@/providers/library-data-provider';
+import { useProfilePreferences } from '@/providers/profile-preferences-provider';
 
 type Filter = 'All' | 'Saved' | 'History' | 'Playlists' | 'Downloads';
 type Dialog =
@@ -33,11 +34,14 @@ const timeLabel = (seconds: number) => {
 };
 
 export default function LibraryScreen() {
+  const routeParams = useLocalSearchParams<{ filter?: string | string[] }>();
   const safeBack = useSafeBack('/');
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const library = useLibraryData();
-  const [filter, setFilter] = useState<Filter>('All');
+  const profilePreferences = useProfilePreferences();
+  const initialFilter = Array.isArray(routeParams.filter) ? routeParams.filter[0] : routeParams.filter;
+  const [filter, setFilter] = useState<Filter>(() => filters.includes(initialFilter as Filter) ? initialFilter as Filter : 'All');
   const [query, setQuery] = useState('');
   const [menuVideo, setMenuVideo] = useState<TechShelfVideo | null>(null);
   const [detailsVideo, setDetailsVideo] = useState<TechShelfVideo | null>(null);
@@ -95,10 +99,10 @@ export default function LibraryScreen() {
     }
     setPlayerError(null);
     const record = progressById[video.id];
-    setResumePosition(resume && record && !record.completed ? record.position : null);
+    setResumePosition(resume && profilePreferences.playbackPreferences.rememberPlaybackPosition && record && !record.completed ? record.position : null);
     setPlayerAttempt((attempt) => attempt + 1);
     setPlayerVideo(video);
-  }, [progressById]);
+  }, [progressById, profilePreferences.playbackPreferences.rememberPlaybackPosition]);
 
   const closePlayer = () => {
     setPlayerVideo(null);
@@ -194,7 +198,7 @@ export default function LibraryScreen() {
       <NavItem label="Home" icon="home" onPress={() => router.replace('/')} />
       <NavItem label="Explore" icon="explore" onPress={() => router.replace('/explore')} />
       <NavItem label="Library" icon="library" selected />
-      <NavItem label="Profile" icon="profile" />
+      <NavItem label="Profile" icon="profile" onPress={() => router.push('/profile')} />
     </View>
 
     <Modal visible={!!menuVideo} transparent animationType="fade" onRequestClose={() => setMenuVideo(null)}>
@@ -244,6 +248,7 @@ export default function LibraryScreen() {
         key={`${playerVideo.id}:${playerAttempt}`}
         video={playerVideo}
         resumePosition={resumePosition}
+        defaultPlaybackSpeed={profilePreferences.playbackPreferences.defaultPlaybackSpeed}
         frameWidth={frameWidth}
         frameHeight={Platform.OS === 'web' ? (frameWidth * 1080) / 498 : height}
         onRecordPlayback={library.recordPlayback}
@@ -257,6 +262,7 @@ export default function LibraryScreen() {
 function LibraryVideoPlayer({
   video,
   resumePosition,
+  defaultPlaybackSpeed,
   frameWidth,
   frameHeight,
   onRecordPlayback,
@@ -265,6 +271,7 @@ function LibraryVideoPlayer({
 }: {
   video: TechShelfVideo;
   resumePosition: number | null;
+  defaultPlaybackSpeed: number;
   frameWidth: number;
   frameHeight: number;
   onRecordPlayback: ReturnType<typeof useLibraryData>['recordPlayback'];
@@ -275,6 +282,7 @@ function LibraryVideoPlayer({
   const player = useVideoPlayer(video.videoSource ?? null, (instance) => {
     instance.loop = false;
     instance.timeUpdateEventInterval = 1;
+    instance.playbackRate = defaultPlaybackSpeed;
   });
   const playerStatus = useEvent(player, 'statusChange', { status: player.status });
   const playerTime = useEvent(player, 'timeUpdate', { currentTime: 0, bufferedPosition: 0, currentLiveTimestamp: null, currentOffsetFromLive: null });
@@ -287,6 +295,10 @@ function LibraryVideoPlayer({
   const closing = useRef(false);
   const lastForcedPosition = useRef<number | null>(null);
   const progressWriteAt = useRef(0);
+
+  useEffect(() => {
+    player.playbackRate = defaultPlaybackSpeed;
+  }, [defaultPlaybackSpeed, player]);
 
   useEffect(() => {
     if (playerStatus.status === 'readyToPlay' && !resumeApplied.current) {
