@@ -1,43 +1,22 @@
 import { useState } from 'react';
 import { Bell, Check, X } from 'lucide-react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useNotifications } from '@/providers/notification-provider';
 
-type Notice = { id: number; title: string; description: string; time: string; read: boolean };
-
-const initialNotices: Notice[] = [
-  {
-    id: 1,
-    title: 'Welcome to TechShelf',
-    description: 'Explore your learning library and discover new technology.',
-    time: 'Today',
-    read: false,
-  },
-  {
-    id: 2,
-    title: 'New videos are ready',
-    description: 'Check out the latest recommendations on your home screen.',
-    time: 'Today',
-    read: false,
-  },
-];
-
-/** Local notification center until the app has a notification service. */
+/** Local notification inbox. Push delivery and reminders are not configured. */
 export function NotificationCenter() {
   const [open, setOpen] = useState(false);
-  const [notices, setNotices] = useState(initialNotices);
-  const unread = notices.filter((notice) => !notice.read).length;
-
-  const markAllRead = () => setNotices((current) => current.map((notice) => ({ ...notice, read: true })));
+  const { notifications, unreadCount, loading, markAllRead, markRead } = useNotifications();
 
   return (
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+        accessibilityLabel={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         onPress={() => setOpen(true)}
         style={styles.bellButton}>
         <Bell color="#f3f6fb" size={23} strokeWidth={1.7} />
-        {unread > 0 && <View style={styles.dot} />}
+        {unreadCount > 0 && <View style={styles.dot} />}
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
@@ -45,34 +24,38 @@ export function NotificationCenter() {
             <View style={styles.header}>
               <View>
                 <Text style={styles.heading}>Notifications</Text>
-                <Text style={styles.subheading}>{unread ? `${unread} unread` : 'You’re all caught up'}</Text>
+                <Text style={styles.subheading}>{loading ? 'Loading notifications' : unreadCount ? `${unreadCount} unread` : 'You’re all caught up'}</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Close notifications" onPress={() => setOpen(false)} style={styles.close}>
                 <X color="#dce5f0" size={20} />
               </Pressable>
             </View>
-            {unread > 0 && (
+            {unreadCount > 0 && (
               <Pressable accessibilityRole="button" onPress={markAllRead} style={styles.markAll}>
                 <Check color="#0799ff" size={15} />
                 <Text style={styles.markAllText}>Mark all as read</Text>
               </Pressable>
             )}
             <ScrollView style={styles.list}>
-              {notices.length === 0 ? (
-                <Text style={styles.empty}>No notifications yet.</Text>
-              ) : notices.map((notice) => (
+              {!loading && notifications.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Bell color="#4dbbd0" size={25} />
+                  <Text style={styles.empty}>No notifications yet.</Text>
+                  <Text style={styles.emptyNote}>Push notifications and learning reminders are not configured.</Text>
+                </View>
+              ) : notifications.map((notice) => (
                 <Pressable
                   key={notice.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`${notice.title}. ${notice.read ? 'Read' : 'Unread'}. Mark as read`}
-                  onPress={() => setNotices((current) => current.map((item) => item.id === notice.id ? { ...item, read: true } : item))}
+                  accessibilityLabel={`${notice.title}. ${notice.read ? 'Read' : 'Unread'}${notice.read ? '' : '. Mark as read'}`}
+                  onPress={() => markRead(notice.id)}
                   style={[styles.notice, !notice.read && styles.unreadNotice]}>
                   <View style={styles.noticeTop}>
                     <Text style={styles.noticeTitle}>{notice.title}</Text>
                     {!notice.read && <View style={styles.unreadDot} />}
                   </View>
                   <Text style={styles.description}>{notice.description}</Text>
-                  <Text style={styles.time}>{notice.time}</Text>
+                  <Text style={styles.time}>{new Date(notice.createdAt).toLocaleString()}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -102,5 +85,7 @@ const styles = StyleSheet.create({
   unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#0799ff' },
   description: { color: '#b4bfcc', fontSize: 13, lineHeight: 19, marginTop: 6 },
   time: { color: '#8493a4', fontSize: 11, marginTop: 8 },
-  empty: { color: '#aab6c4', textAlign: 'center', paddingVertical: 30 },
+  emptyState: { alignItems: 'center', paddingHorizontal: 16, paddingVertical: 30 },
+  empty: { color: '#aab6c4', textAlign: 'center', paddingTop: 12 },
+  emptyNote: { color: '#879caf', fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 6 },
 });

@@ -37,6 +37,10 @@ type LibraryContextValue = LibraryState & {
   removeSaved: (videoId: string) => void;
   recordPlayback: (videoId: string, position: number, duration: number, force?: boolean) => void;
   removeHistory: (videoId: string) => void;
+  clearWatchHistory: () => void;
+  clearSavedVideos: () => void;
+  clearPlaylists: () => void;
+  clearLearningData: () => void;
   createPlaylist: (name: string) => string | null;
   renamePlaylist: (playlistId: string, name: string) => void;
   deletePlaylist: (playlistId: string) => void;
@@ -193,6 +197,30 @@ export function LibraryDataProvider({ children }: PropsWithChildren) {
     return { ...current, history, progress, error: null };
   }, [WATCH_HISTORY_KEY, PLAYBACK_PROGRESS_KEY]), [commit]);
 
+  const clearWatchHistory = useCallback(() => commit((current) => ({
+    ...current,
+    history: [],
+    progress: {},
+    error: null,
+  }), [WATCH_HISTORY_KEY, PLAYBACK_PROGRESS_KEY]), [commit]);
+
+  const clearSavedVideos = useCallback(() => commit((current) => ({
+    ...current, savedIds: [], error: null,
+  }), [SAVED_VIDEO_IDS_KEY]), [commit]);
+
+  const clearPlaylists = useCallback(() => commit((current) => ({
+    ...current, playlists: [], error: null,
+  }), [PLAYLISTS_KEY]), [commit]);
+
+  const clearLearningData = useCallback(() => commit((current) => ({
+    ...current,
+    savedIds: [],
+    history: [],
+    progress: {},
+    playlists: [],
+    error: null,
+  }), [SAVED_VIDEO_IDS_KEY, WATCH_HISTORY_KEY, PLAYBACK_PROGRESS_KEY, PLAYLISTS_KEY]), [commit]);
+
   const createPlaylist = useCallback((name: string) => {
     const trimmed = name.trim();
     if (!trimmed || stateRef.current.loading) return null;
@@ -246,8 +274,9 @@ export function LibraryDataProvider({ children }: PropsWithChildren) {
 
   const value = useMemo<LibraryContextValue>(() => ({
     ...state, toggleSaved, removeSaved, recordPlayback, removeHistory,
+    clearWatchHistory, clearSavedVideos, clearPlaylists, clearLearningData,
     createPlaylist, renamePlaylist, deletePlaylist, addToPlaylist, removeFromPlaylist, clearStorageError,
-  }), [state, toggleSaved, removeSaved, recordPlayback, removeHistory, createPlaylist, renamePlaylist, deletePlaylist, addToPlaylist, removeFromPlaylist, clearStorageError]);
+  }), [state, toggleSaved, removeSaved, recordPlayback, removeHistory, clearWatchHistory, clearSavedVideos, clearPlaylists, clearLearningData, createPlaylist, renamePlaylist, deletePlaylist, addToPlaylist, removeFromPlaylist, clearStorageError]);
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;
 }

@@ -10,6 +10,7 @@ import { TECHSHELF_APP_FRAME_ASPECT } from '@/constants/app-frame';
 import { learningCategories } from '@/constants/learning-catalog';
 import { techShelfVideoCatalog } from '@/constants/video-catalog';
 import { useLibraryData } from '@/providers/library-data-provider';
+import { useProfilePreferences } from '@/providers/profile-preferences-provider';
 import { TechShelfTypography } from '@/constants/theme';
 import type { LearningCategory } from '@/types/learning-content';
 
@@ -25,6 +26,7 @@ const timeLabel = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Mat
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const library = useLibraryData();
+  const profilePreferences = useProfilePreferences();
   const { width, height } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -71,7 +73,8 @@ export default function ExploreScreen() {
           <ExploreFeaturedPlayer
             key={`${featured.id}:${playerAttempt}`}
             video={featured}
-            resumePosition={library.progress[featured.id] && !library.progress[featured.id].completed ? library.progress[featured.id].position : null}
+            resumePosition={profilePreferences.playbackPreferences.rememberPlaybackPosition && library.progress[featured.id] && !library.progress[featured.id].completed ? library.progress[featured.id].position : null}
+            defaultPlaybackSpeed={profilePreferences.playbackPreferences.defaultPlaybackSpeed}
             recordPlayback={recordPlayback}
             onRetry={() => setPlayerAttempt((attempt) => attempt + 1)}
           />
@@ -93,7 +96,7 @@ export default function ExploreScreen() {
       <Pressable onPress={() => router.replace('/')} accessibilityRole="button" accessibilityLabel="Home" style={styles.navItem}><Home color="#e6eef8" size={25} /><Text style={styles.navText}>Home</Text></Pressable>
       <View accessibilityRole="summary" accessibilityLabel="Explore selected" style={styles.navItem}><Compass color="#12b7ff" size={25} /><Text style={styles.navActive}>Explore</Text></View>
       <Pressable onPress={() => router.push('/library')} accessibilityRole="button" accessibilityLabel="Library" style={styles.navItem}><SquarePlay color="#e6eef8" size={25} /><Text style={styles.navText}>Library</Text></Pressable>
-      <View accessibilityRole="button" accessibilityLabel="Profile, not yet available" style={styles.navItem}><UserRound color="#e6eef8" size={25} /><Text style={styles.navText}>Profile</Text></View>
+      <Pressable onPress={() => router.push('/profile')} accessibilityRole="button" accessibilityLabel="Profile" style={styles.navItem}><UserRound color="#e6eef8" size={25} /><Text style={styles.navText}>Profile</Text></Pressable>
     </View>
   </SafeAreaView>;
 }
@@ -101,17 +104,20 @@ export default function ExploreScreen() {
 function ExploreFeaturedPlayer({
   video,
   resumePosition,
+  defaultPlaybackSpeed,
   recordPlayback,
   onRetry,
 }: {
   video: ExploreVideo;
   resumePosition: number | null;
+  defaultPlaybackSpeed: number;
   recordPlayback: ReturnType<typeof useLibraryData>['recordPlayback'];
   onRetry: () => void;
 }) {
   const player = useVideoPlayer(video.videoSource ?? null, (instance) => {
     instance.loop = false;
     instance.timeUpdateEventInterval = 1;
+    instance.playbackRate = defaultPlaybackSpeed;
   });
   const videoRef = useRef<VideoView>(null);
   const status = useEvent(player, 'statusChange', { status: player.status });
@@ -119,12 +125,19 @@ function ExploreFeaturedPlayer({
   const playing = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const isPlaying = playing.isPlaying;
   const [muted, setMuted] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(1);
+  const [playbackRateOverride, setPlaybackRateOverride] = useState<{ base: number; value: number } | null>(null);
+  const playbackRate = playbackRateOverride?.base === defaultPlaybackSpeed
+    ? playbackRateOverride.value
+    : defaultPlaybackSpeed;
   const resumeApplied = useRef(false);
   const duration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
   const currentTime = Number.isFinite(progress.currentTime) && progress.currentTime >= 0
     ? Math.min(progress.currentTime, duration)
     : 0;
+
+  useEffect(() => {
+    player.playbackRate = defaultPlaybackSpeed;
+  }, [defaultPlaybackSpeed, player]);
 
   useEffect(() => {
     if (status.status !== 'readyToPlay' || resumeApplied.current) return;
@@ -169,9 +182,9 @@ function ExploreFeaturedPlayer({
     if (isPlaying) player.pause(); else player.play();
   };
   const toggleRate = () => {
-    const rates = [0.75, 1, 1.25, 1.5, 2];
+    const rates = [0.5, 0.75, 1, 1.25, 1.5, 2];
     const next = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
-    setPlaybackRate(next);
+    setPlaybackRateOverride({ base: defaultPlaybackSpeed, value: next });
     player.playbackRate = next;
   };
 
