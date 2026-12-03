@@ -1,25 +1,20 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Slider from '@react-native-community/slider';
 import { useEvent } from 'expo';
 import { router } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { ArrowLeft, Bookmark, BookmarkCheck, ChevronRight, Clock3, Code2, Compass, GraduationCap, Home, Maximize, Pause, Play, Search, Shield, SlidersHorizontal, Sparkles, SquarePlay, UserRound, Volume2, VolumeX } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Bookmark, BookmarkCheck, ChevronRight, Code2, Compass, GraduationCap, Home, Maximize, Pause, Play, Search, Shield, SlidersHorizontal, Sparkles, SquarePlay, UserRound, Volume2, VolumeX } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TECHSHELF_APP_FRAME_ASPECT } from '@/constants/app-frame';
 import { learningCategories } from '@/constants/learning-catalog';
+import { techShelfVideoCatalog } from '@/constants/video-catalog';
+import { useLibraryData } from '@/providers/library-data-provider';
+import { useProfilePreferences } from '@/providers/profile-preferences-provider';
 import { TechShelfTypography } from '@/constants/theme';
 import type { LearningCategory } from '@/types/learning-content';
 
-const SAVED_KEY = 'techshelf:library:saved-video-ids';
-const DEMO_SOURCE = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
-const demoVideos = [
-  { id: 'demo-llm', title: 'Understanding Large Language Models', description: 'An illustrative introduction to language models, how they learn patterns, and where they are used. This is sample Explore content; a published course is not connected yet.', categoryId: 'ai', duration: '27 min', artwork: require('../../assets/images/dashboard/tech-thumb-ai.png') },
-  { id: 'demo-python-ai', title: 'Python for AI: Getting Started', description: 'Sample learning content about using Python in AI projects.', categoryId: 'python', duration: '32 min', artwork: require('../../assets/images/dashboard/future-thumb-world.png') },
-  { id: 'demo-ai-apps', title: 'Building AI Apps with Python', description: 'Sample learning content about application development with Python.', categoryId: 'python', duration: '28 min', artwork: require('../../assets/images/dashboard/future-thumb-people.png') },
-  { id: 'demo-transformers', title: 'Transformer Architecture Explained', description: 'Sample learning content about transformer models.', categoryId: 'machine-learning', duration: '24 min', artwork: require('../../assets/images/dashboard/tech-thumb-future.png') },
-  { id: 'demo-web', title: 'Web Development Foundations', description: 'Sample learning content for web technology topics.', categoryId: 'web-development', duration: '21 min', artwork: require('../../assets/images/dashboard/tech-thumb-machine.png') },
-];
+const demoVideos = techShelfVideoCatalog;
 type ExploreVideo = typeof demoVideos[number];
 
 // expo-video is an imperative player API; only event handlers mutate its controls.
@@ -30,24 +25,16 @@ const timeLabel = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Mat
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
+  const library = useLibraryData();
+  const profilePreferences = useProfilePreferences();
   const { width, height } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedId, setSelectedId] = useState(demoVideos[0].id);
-  const [savedIds, setSavedIds] = useState<string[]>([]);
-  const savedIdsRef = useRef<string[]>([]);
-  const [savedReady, setSavedReady] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
-  const player = useVideoPlayer(DEMO_SOURCE, (instance) => { instance.loop = false; instance.timeUpdateEventInterval = 1; });
-  const videoRef = useRef<VideoView>(null);
-  const status = useEvent(player, 'statusChange', { status: player.status });
-  const progress = useEvent(player, 'timeUpdate', { currentTime: 0, bufferedPosition: 0, currentLiveTimestamp: null, currentOffsetFromLive: null });
-  const playing = useEvent(player, 'playingChange', { isPlaying: player.playing });
-  const { isPlaying } = playing;
-  const [muted, setMuted] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(1);
-  const viewportWidth = Platform.OS === 'web' ? Math.min(width, height * 852 / 1846) : width;
+  const [playerAttempt, setPlayerAttempt] = useState(0);
+  const viewportWidth = Platform.OS === 'web' ? Math.min(width, height * TECHSHELF_APP_FRAME_ASPECT) : width;
   const contentWidth = Math.max(0, viewportWidth - 32);
   const filteredVideos = useMemo(() => demoVideos.filter((item) => {
     const category = learningCategories.find((entry) => entry.id === item.categoryId);
@@ -56,32 +43,11 @@ export default function ExploreScreen() {
     return matchesCategory && matchesQuery;
   }), [query, selectedCategory]);
   const featured = filteredVideos.find((item) => item.id === selectedId) ?? filteredVideos[0];
+  const { recordPlayback } = library;
   const relatedVideos = featured ? filteredVideos.filter((item) => item.id !== featured.id) : [];
 
-  useEffect(() => {
-    let live = true;
-    AsyncStorage.getItem(SAVED_KEY).then((raw) => {
-      if (!live || !raw) return;
-      const value: unknown = JSON.parse(raw);
-      if (Array.isArray(value) && value.every((id) => typeof id === 'string')) {
-        savedIdsRef.current = value;
-        setSavedIds(value);
-      }
-    }).catch(() => {}).finally(() => { if (live) setSavedReady(true); });
-    return () => { live = false; };
-  }, []);
-
-  useEffect(() => () => { player.pause(); }, [player]);
-  const toggleSaved = useCallback((id: string) => {
-    const current = savedIdsRef.current;
-    const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
-    savedIdsRef.current = next;
-    setSavedIds(next);
-    void AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next)).catch(() => {});
-  }, []);
-  const selectVideo = (video: ExploreVideo) => { player.pause(); setSelectedId(video.id); setExpanded(false); };
-  const togglePlayback = () => isPlaying ? player.pause() : player.play();
-  const toggleRate = () => { const rates = [0.75, 1, 1.25, 1.5, 2]; const next = rates[(rates.indexOf(playbackRate) + 1) % rates.length]; setPlaybackRate(next); player.playbackRate = next; };
+  const toggleSaved = (id: string) => library.toggleSaved(id);
+  const selectVideo = (video: ExploreVideo) => { setSelectedId(video.id); setExpanded(false); };
   const categoryList: (LearningCategory | { id: 'all'; label: string; description: string })[] = [{ id: 'all', label: 'All topics', description: '' }, ...learningCategories];
   const navBottom = Math.max(insets.bottom, 12);
 
@@ -104,39 +70,146 @@ export default function ExploreScreen() {
 
       {featured ? <View style={styles.mainContent}>
         <View style={styles.primaryColumn}>
-          <View style={styles.featuredFrame}>
-            <Image source={featured.artwork} style={styles.fillImage as never} resizeMode="cover" />
-            <VideoView ref={videoRef} player={player} style={styles.video} nativeControls={false} fullscreenOptions={{ enable: true }} contentFit="cover" accessibilityLabel="Creative Commons demo video" />
-            {status.status === 'loading' && <View style={styles.loading}><Text style={styles.loadingText}>Loading demo playback…</Text></View>}
-            {status.status === 'error' && <View style={styles.loading}><Text style={styles.loadingText}>Video unavailable. Check your connection and retry.</Text><Pressable onPress={() => player.replace(DEMO_SOURCE)} style={styles.retry}><Text style={styles.retryText}>Retry</Text></Pressable></View>}
-            {!isPlaying && status.status !== 'error' && <Pressable style={styles.bigPlay} onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={`Play ${featured.title}`}><Play size={22} color="#fff" fill="#fff" /></Pressable>}
-            <View style={styles.demoBadge}><Text style={styles.demoBadgeText}>DEMO PLAYBACK · CC0 SAMPLE</Text></View>
-            <View style={styles.videoControls}>
-              <View style={styles.progressRow}><Text style={styles.videoTime}>{timeLabel(progress.currentTime)}</Text><Slider style={styles.progressSlider} minimumValue={0} maximumValue={Math.max(player.duration, 1)} value={Math.min(progress.currentTime, player.duration || 0)} disabled={!player.duration} minimumTrackTintColor="#10b8ff" maximumTrackTintColor="#839bb344" thumbTintColor="#fff" onSlidingComplete={(value) => { player.currentTime = value; }} /><Text style={styles.videoTime}>{timeLabel(player.duration || 0)}</Text></View>
-              <View style={styles.controlRow}><Pressable onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'} style={styles.controlButton}>{isPlaying ? <Pause color="#fff" size={19} /> : <Play color="#fff" size={19} fill="#fff" />}</Pressable><Pressable onPress={() => { setMuted((m) => !m); player.muted = !muted; }} accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={styles.controlButton}>{muted ? <VolumeX color="#fff" size={19} /> : <Volume2 color="#fff" size={19} />}</Pressable><Pressable onPress={toggleRate} accessibilityRole="button" accessibilityLabel={`Playback speed ${playbackRate} times. Change speed`} style={styles.rateButton}><Text style={styles.rateText}>{playbackRate}×</Text></Pressable><Pressable onPress={() => void videoRef.current?.enterFullscreen()} accessibilityRole="button" accessibilityLabel="Enter fullscreen" style={styles.controlButton}><Maximize color="#fff" size={18} /></Pressable></View>
-            </View>
-          </View>
-          <View style={styles.sourceRow}><View style={styles.sourceIcon}><GraduationCap color="#e9f7ff" size={22} /></View><View style={styles.sourceCopy}><Text style={styles.sourceTitle}>TechShelf Learning</Text><Text style={styles.sourceSubtitle}>Illustrative learning content</Text></View><Pressable onPress={() => void toggleSaved(featured.id)} accessibilityRole="button" accessibilityLabel={savedIds.includes(featured.id) ? 'Remove featured video from library' : 'Save featured video to library'} style={styles.saveButton}>{savedIds.includes(featured.id) ? <BookmarkCheck color="#39bdff" size={23} /> : <Bookmark color="#e5f3ff" size={23} />}</Pressable></View>
-          <View style={styles.infoRow}><View style={styles.titleCopy}><Text style={styles.title}>{featured.title}</Text><Text style={styles.description} numberOfLines={expanded ? undefined : 3}>{featured.description}</Text><Pressable onPress={() => setExpanded((value) => !value)} accessibilityRole="button"><Text style={styles.readMore}>{expanded ? 'Show less' : 'Read more'}</Text></Pressable></View><Pressable onPress={() => void toggleSaved(featured.id)} accessibilityRole="button" accessibilityLabel={savedIds.includes(featured.id) ? 'Unsave video' : 'Save video'} style={styles.titleSave}>{savedIds.includes(featured.id) ? <BookmarkCheck color="#38baff" size={23} /> : <Bookmark color="#e4effa" size={23} />}</Pressable></View>
-          <View style={styles.metaRow}><View style={styles.metaPill}><Compass size={15} color="#49caff" /><Text style={styles.metaText}>{learningCategories.find((item) => item.id === featured.categoryId)?.label ?? 'Technology'}</Text></View><View style={styles.metaPill}><Clock3 size={15} color="#cbd9e8" /><Text style={styles.metaText}>{featured.duration}</Text></View></View>
+          <ExploreFeaturedPlayer
+            key={`${featured.id}:${playerAttempt}`}
+            video={featured}
+            resumePosition={profilePreferences.playbackPreferences.rememberPlaybackPosition && library.progress[featured.id] && !library.progress[featured.id].completed ? library.progress[featured.id].position : null}
+            defaultPlaybackSpeed={profilePreferences.playbackPreferences.defaultPlaybackSpeed}
+            recordPlayback={recordPlayback}
+            onRetry={() => setPlayerAttempt((attempt) => attempt + 1)}
+          />
+          <View style={styles.sourceRow}><View style={styles.sourceIcon}><GraduationCap color="#e9f7ff" size={22} /></View><View style={styles.sourceCopy}><Text style={styles.sourceTitle}>{featured.creator ?? 'TechShelf Learning · Demo'}</Text><Text style={styles.sourceSubtitle}>{featured.sourceAttribution ?? 'Illustrative content · no published course connected'}</Text></View><Pressable onPress={() => void toggleSaved(featured.id)} accessibilityRole="button" accessibilityLabel={library.savedIds.includes(featured.id) ? 'Remove featured video from library' : 'Save featured video to library'} style={styles.saveButton}>{library.savedIds.includes(featured.id) ? <BookmarkCheck color="#39bdff" size={23} /> : <Bookmark color="#e5f3ff" size={23} />}</Pressable></View>
+          <View style={styles.infoRow}><View style={styles.titleCopy}><Text style={styles.title}>{featured.title}</Text><Text style={styles.description} numberOfLines={expanded ? undefined : 3}>{featured.description}</Text><Pressable onPress={() => setExpanded((value) => !value)} accessibilityRole="button"><Text style={styles.readMore}>{expanded ? 'Show less' : 'Read more'}</Text></Pressable></View><Pressable onPress={() => void toggleSaved(featured.id)} accessibilityRole="button" accessibilityLabel={library.savedIds.includes(featured.id) ? 'Unsave video' : 'Save video'} style={styles.titleSave}>{library.savedIds.includes(featured.id) ? <BookmarkCheck color="#38baff" size={23} /> : <Bookmark color="#e4effa" size={23} />}</Pressable></View>
+          <View style={styles.metaRow}><View style={styles.metaPill}><Compass size={15} color="#49caff" /><Text style={styles.metaText}>{learningCategories.find((item) => item.id === featured.categoryId)?.label ?? 'Technology'}</Text></View></View>
         </View>
         <View style={styles.relatedColumn}>
           <View style={styles.relatedHeader}><Text style={styles.relatedTitle}>Related Videos</Text><Text style={styles.relatedCount}>{relatedVideos.length}</Text></View>
           {relatedVideos.length === 0 ? <Text style={styles.emptyCopy}>No related demo videos are available for this topic.</Text> : relatedVideos.map((video) => {
             const category = learningCategories.find((item) => item.id === video.categoryId);
-            return <View key={video.id} style={styles.relatedItem}><Pressable onPress={() => selectVideo(video)} accessibilityRole="button" accessibilityLabel={`Play ${video.title}`} style={styles.relatedMain}><Image source={video.artwork} style={styles.relatedImage as never} resizeMode="cover" /><View style={styles.relatedCopy}><Text numberOfLines={2} style={styles.relatedVideoTitle}>{video.title}</Text><Text style={styles.provider}>TechShelf Learning · Demo</Text><Text style={styles.relatedCategory}>{category?.label} · {video.duration}</Text></View></Pressable><Pressable onPress={() => void toggleSaved(video.id)} accessibilityRole="button" accessibilityLabel={savedIds.includes(video.id) ? `Remove ${video.title} from library` : `Save ${video.title} to library`} style={styles.relatedSave}>{savedIds.includes(video.id) ? <BookmarkCheck color="#38baff" size={21} /> : <Bookmark color="#e4effa" size={21} />}</Pressable><ChevronRight color="#8eb9da" size={19} /></View>;
+            return <View key={video.id} style={styles.relatedItem}><Pressable onPress={() => selectVideo(video)} accessibilityRole="button" accessibilityLabel={`${video.videoSource ? 'Play' : 'View'} ${video.title}`} style={styles.relatedMain}><Image source={video.thumbnail} style={styles.relatedImage as never} resizeMode="cover" /><View style={styles.relatedCopy}><Text numberOfLines={2} style={styles.relatedVideoTitle}>{video.title}</Text><Text style={styles.provider}>TechShelf Learning · Demo</Text><Text style={styles.relatedCategory}>{category?.label} · Demo</Text></View></Pressable><Pressable onPress={() => void toggleSaved(video.id)} accessibilityRole="button" accessibilityLabel={library.savedIds.includes(video.id) ? `Remove ${video.title} from library` : `Save ${video.title} to library`} style={styles.relatedSave}>{library.savedIds.includes(video.id) ? <BookmarkCheck color="#38baff" size={21} /> : <Bookmark color="#e4effa" size={21} />}</Pressable><ChevronRight color="#8eb9da" size={19} /></View>;
           })}
         </View>
       </View> : <View style={styles.empty}><Search size={25} color="#5ea9d9" /><Text style={styles.emptyTitle}>No matching videos</Text><Text style={styles.emptyCopy}>Try another search or choose All topics.</Text></View>}
-      {savedReady && savedIds.length > 0 && <Text style={styles.savedNotice}>{savedIds.length} demo {savedIds.length === 1 ? 'video' : 'videos'} saved on this device</Text>}
+      {!library.loading && library.savedIds.length > 0 && <Text style={styles.savedNotice}>{library.savedIds.length} demo {library.savedIds.length === 1 ? 'video' : 'videos'} saved on this device</Text>}
     </ScrollView>
     <View style={[styles.bottomNav, { bottom: navBottom }]}>
       <Pressable onPress={() => router.replace('/')} accessibilityRole="button" accessibilityLabel="Home" style={styles.navItem}><Home color="#e6eef8" size={25} /><Text style={styles.navText}>Home</Text></Pressable>
       <View accessibilityRole="summary" accessibilityLabel="Explore selected" style={styles.navItem}><Compass color="#12b7ff" size={25} /><Text style={styles.navActive}>Explore</Text></View>
-      <View accessibilityRole="button" accessibilityLabel="Library, not yet available" style={styles.navItem}><SquarePlay color="#e6eef8" size={25} /><Text style={styles.navText}>Library</Text></View>
-      <View accessibilityRole="button" accessibilityLabel="Profile, not yet available" style={styles.navItem}><UserRound color="#e6eef8" size={25} /><Text style={styles.navText}>Profile</Text></View>
+      <Pressable onPress={() => router.push('/library')} accessibilityRole="button" accessibilityLabel="Library" style={styles.navItem}><SquarePlay color="#e6eef8" size={25} /><Text style={styles.navText}>Library</Text></Pressable>
+      <Pressable onPress={() => router.push('/profile')} accessibilityRole="button" accessibilityLabel="Profile" style={styles.navItem}><UserRound color="#e6eef8" size={25} /><Text style={styles.navText}>Profile</Text></Pressable>
     </View>
   </SafeAreaView>;
+}
+
+function ExploreFeaturedPlayer({
+  video,
+  resumePosition,
+  defaultPlaybackSpeed,
+  recordPlayback,
+  onRetry,
+}: {
+  video: ExploreVideo;
+  resumePosition: number | null;
+  defaultPlaybackSpeed: number;
+  recordPlayback: ReturnType<typeof useLibraryData>['recordPlayback'];
+  onRetry: () => void;
+}) {
+  const player = useVideoPlayer(video.videoSource ?? null, (instance) => {
+    instance.loop = false;
+    instance.timeUpdateEventInterval = 1;
+    instance.playbackRate = defaultPlaybackSpeed;
+  });
+  const videoRef = useRef<VideoView>(null);
+  const status = useEvent(player, 'statusChange', { status: player.status });
+  const progress = useEvent(player, 'timeUpdate', { currentTime: 0, bufferedPosition: 0, currentLiveTimestamp: null, currentOffsetFromLive: null });
+  const playing = useEvent(player, 'playingChange', { isPlaying: player.playing });
+  const isPlaying = playing.isPlaying;
+  const [muted, setMuted] = useState(false);
+  const [playbackRateOverride, setPlaybackRateOverride] = useState<{ base: number; value: number } | null>(null);
+  const playbackRate = playbackRateOverride?.base === defaultPlaybackSpeed
+    ? playbackRateOverride.value
+    : defaultPlaybackSpeed;
+  const resumeApplied = useRef(false);
+  const duration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
+  const currentTime = Number.isFinite(progress.currentTime) && progress.currentTime >= 0
+    ? Math.min(progress.currentTime, duration)
+    : 0;
+
+  useEffect(() => {
+    player.playbackRate = defaultPlaybackSpeed;
+  }, [defaultPlaybackSpeed, player]);
+
+  useEffect(() => {
+    if (status.status !== 'readyToPlay' || resumeApplied.current) return;
+    if (resumePosition !== null && Number.isFinite(resumePosition) && duration > 0) {
+      player.currentTime = Math.max(0, Math.min(resumePosition, Math.max(0, duration - 1)));
+    }
+    resumeApplied.current = true;
+  }, [duration, player, resumePosition, status.status]);
+
+  useEffect(() => {
+    const timeSubscription = player.addListener('timeUpdate', ({ currentTime: position }) => {
+      const total = player.duration;
+      if (player.playing && video.videoSource && Number.isFinite(position) && Number.isFinite(total) && position >= 1 && total > 0) {
+        recordPlayback(video.id, position, total);
+      }
+    });
+    const playingSubscription = player.addListener('playingChange', ({ isPlaying: nowPlaying }) => {
+      const position = player.currentTime;
+      const total = player.duration;
+      if (!nowPlaying && video.videoSource && Number.isFinite(position) && Number.isFinite(total) && position >= 1 && total > 0) {
+        recordPlayback(video.id, position, total, true);
+      }
+    });
+    const endedSubscription = player.addListener('playToEnd', () => {
+      const total = player.duration;
+      if (video.videoSource && Number.isFinite(total) && total > 0) recordPlayback(video.id, total, total, true);
+    });
+    return () => {
+      const position = player.currentTime;
+      const total = player.duration;
+      if (video.videoSource && Number.isFinite(position) && Number.isFinite(total) && position >= 1 && total > 0) {
+        recordPlayback(video.id, position, total, true);
+      }
+      timeSubscription.remove();
+      playingSubscription.remove();
+      endedSubscription.remove();
+    };
+  }, [player, recordPlayback, video.id, video.videoSource]);
+
+  const togglePlayback = () => {
+    if (!video.videoSource || status.status !== 'readyToPlay') return;
+    if (isPlaying) player.pause(); else player.play();
+  };
+  const toggleRate = () => {
+    const rates = [0.5, 0.75, 1, 1.25, 1.5, 2];
+    const next = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
+    setPlaybackRateOverride({ base: defaultPlaybackSpeed, value: next });
+    player.playbackRate = next;
+  };
+
+  return <View style={styles.featuredFrame}>
+    <Image source={video.thumbnail} style={styles.fillImage as never} resizeMode="cover" />
+    {video.videoSource && <VideoView ref={videoRef} player={player} style={styles.video} nativeControls={false} fullscreenOptions={{ enable: true }} contentFit="cover" accessibilityLabel="Creative Commons demo video" />}
+    {!!video.videoSource && status.status === 'loading' && <View style={styles.loading}><Text style={styles.loadingText}>Loading demo playback…</Text></View>}
+    {!video.videoSource && <View style={styles.loading}><Text style={styles.loadingText}>This sample has no licensed lesson video attached yet.</Text></View>}
+    {!!video.videoSource && status.status === 'error' && <View style={styles.loading}><Text style={styles.loadingText}>Video unavailable. Check your connection and retry.</Text><Pressable onPress={onRetry} style={styles.retry}><Text style={styles.retryText}>Retry</Text></Pressable></View>}
+    {!!video.videoSource && !isPlaying && status.status !== 'error' && <Pressable style={styles.bigPlay} onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={`Play ${video.title}`}><Play size={22} color="#fff" fill="#fff" /></Pressable>}
+    <View style={styles.demoBadge}><Text style={styles.demoBadgeText}>{video.videoSource ? 'DEMO PLAYBACK · CC0 SAMPLE' : 'DEMO ITEM · VIDEO UNAVAILABLE'}</Text></View>
+    {!!video.videoSource && <View style={styles.videoControls}>
+      <View style={styles.progressRow}>
+        <Text style={styles.videoTime}>{timeLabel(currentTime)}</Text>
+        <Slider style={styles.progressSlider} minimumValue={0} maximumValue={Math.max(duration, 1)} value={Math.max(0, Math.min(currentTime, duration))} disabled={!duration} minimumTrackTintColor="#10b8ff" maximumTrackTintColor="#839bb344" thumbTintColor="#fff" onSlidingComplete={(value) => { if (duration > 0 && Number.isFinite(value)) player.currentTime = Math.max(0, Math.min(value, duration)); }} />
+        <Text style={styles.videoTime}>{timeLabel(duration)}</Text>
+      </View>
+      <View style={styles.controlRow}>
+        <Pressable onPress={togglePlayback} accessibilityRole="button" accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'} style={styles.controlButton}>{isPlaying ? <Pause color="#fff" size={19} /> : <Play color="#fff" size={19} fill="#fff" />}</Pressable>
+        <Pressable onPress={() => { setMuted((value) => !value); player.muted = !muted; }} accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={styles.controlButton}>{muted ? <VolumeX color="#fff" size={19} /> : <Volume2 color="#fff" size={19} />}</Pressable>
+        <Pressable onPress={toggleRate} accessibilityRole="button" accessibilityLabel={`Playback speed ${playbackRate} times. Change speed`} style={styles.rateButton}><Text style={styles.rateText}>{playbackRate}×</Text></Pressable>
+        <Pressable onPress={() => void videoRef.current?.enterFullscreen()} accessibilityRole="button" accessibilityLabel="Enter fullscreen" style={styles.controlButton}><Maximize color="#fff" size={18} /></Pressable>
+      </View>
+    </View>}
+  </View>;
 }
 
 const styles = StyleSheet.create({

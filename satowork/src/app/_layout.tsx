@@ -3,6 +3,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Appearance, Image, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { DarkTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { LibraryDataProvider } from '@/providers/library-data-provider';
+import { NotificationProvider } from '@/providers/notification-provider';
+import { ProfilePreferencesProvider } from '@/providers/profile-preferences-provider';
+import {
+  TECHSHELF_APP_FRAME_ASPECT,
+  TECHSHELF_APP_FRAME_HEIGHT,
+  TECHSHELF_APP_FRAME_WIDTH,
+} from '@/constants/app-frame';
 
 const launchSplashColor = '#030619';
 
@@ -33,10 +41,10 @@ function AppRoutes() {
   const isVideoPlayerTest = pathname === '/video-player-test';
   const webScreenWidth = isVideoPlayerTest
     ? Math.min(layoutWidth, 1280)
-    : Math.min(layoutWidth, (layoutHeight * 852) / 1846);
+    : Math.min(layoutWidth, layoutHeight * TECHSHELF_APP_FRAME_ASPECT);
   const webScreenHeight = isVideoPlayerTest
     ? layoutHeight
-    : (webScreenWidth * 1846) / 852;
+    : (webScreenWidth * TECHSHELF_APP_FRAME_HEIGHT) / TECHSHELF_APP_FRAME_WIDTH;
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -60,38 +68,48 @@ function AppRoutes() {
 
   return (
     <ThemeProvider value={DarkTheme}>
-      <StatusBar style="light" hidden={showLaunchSplash} />
-      <View style={Platform.OS === 'web' ? styles.webViewport : styles.appRoot}>
-        <View
-          style={[
-            styles.deviceScreen,
-            Platform.OS === 'web'
-              ? { width: webScreenWidth, height: webScreenHeight, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }
-              : styles.nativeDeviceScreen,
-          ]}>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: '#020d1b' },
-              animation: 'fade',
-            }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="learn" />
-            <Stack.Screen name="explore" />
-          </Stack>
-          {showLaunchSplash && (
-            <View style={styles.launchSplash} accessibilityLabel="TechShelf">
-              <Image
-                source={require('../../assets/images/techshelf-launch-screen.png')}
-                style={styles.launchSplashImage}
-                resizeMode="cover"
-                accessible
-                accessibilityLabel="TechShelf logo"
-              />
+      <LibraryDataProvider>
+        <ProfilePreferencesProvider>
+          <NotificationProvider>
+            <StatusBar style="light" hidden={showLaunchSplash} />
+            <View style={Platform.OS === 'web' ? styles.webViewport : styles.appRoot}>
+              <View
+                style={[
+                  styles.deviceScreen,
+                  Platform.OS === 'web'
+                    ? { width: webScreenWidth, height: webScreenHeight, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }
+                    : styles.nativeDeviceScreen,
+                ]}>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: '#020d1b' },
+                    animation: 'fade',
+                  }}>
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="learn" />
+                  <Stack.Screen name="explore" />
+                  <Stack.Screen name="library" />
+                  <Stack.Screen name="profile" />
+                  <Stack.Screen name="creator-studio" />
+                  <Stack.Screen name="profile-settings" />
+                </Stack>
+                {showLaunchSplash && (
+                  <View style={styles.launchSplash} accessibilityLabel="TechShelf">
+                    <Image
+                      source={require('../../assets/images/techshelf-launch-screen-refined.png')}
+                      style={styles.launchSplashImage}
+                      resizeMode="cover"
+                      accessible
+                      accessibilityLabel="TechShelf logo"
+                    />
+                  </View>
+                )}
+              </View>
             </View>
-          )}
-        </View>
-      </View>
+          </NotificationProvider>
+        </ProfilePreferencesProvider>
+      </LibraryDataProvider>
     </ThemeProvider>
   );
 }

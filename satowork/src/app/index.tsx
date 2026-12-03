@@ -18,8 +18,15 @@ export default function HomeScreen() {
   const [query, setQuery] = useState('');
   const insets = useSafeAreaInsets();
   const category = learningCategories.find((item) => item.id === selectedCategory);
-  const categoryMatches = useMemo(() => filterLibraryItems(learningCategories, query), [query]);
-  const contentMatches = useMemo(() => filterLibraryItems(demoCourses.map((course) => ({ ...course, category: 'Demo content' })), query), [query]);
+  const categoryMatches = useMemo(() => {
+    const categories = selectedCategory === 'all'
+      ? learningCategories
+      : learningCategories.filter((item) => item.id === selectedCategory);
+    return filterLibraryItems(categories, query);
+  }, [query, selectedCategory]);
+  const contentMatches = useMemo(() => selectedCategory === 'all'
+    ? filterLibraryItems(demoCourses.map((course) => ({ ...course, category: 'Demo content' })), query)
+    : [], [query, selectedCategory]);
   const showDemo = selectedCategory === 'all' && !query.trim();
 
 
@@ -38,13 +45,13 @@ export default function HomeScreen() {
         {categoryMatches.length > 0 && <View style={styles.resultBlock}><Text style={styles.sectionTitle}>Topics matching “{query.trim()}”</Text>{categoryMatches.map((item) => <Pressable key={item.id} onPress={() => { setManualCategory(item.id); router.setParams({ category: undefined }); setQuery(''); }} style={styles.resultRow}><Search color="#3aa7ff" size={18} /><Text style={styles.cardTitle}>{item.label}</Text><Text style={styles.muted}>Browse</Text></Pressable>)}</View>}
         {contentMatches.length > 0 && <View style={styles.demoNotice}><Text style={styles.demoTitle}>DEMO CONTENT</Text><Text style={styles.muted}>Sample artwork only. No published lessons match this search.</Text></View>}
         {!categoryMatches.length && !contentMatches.length && <Text style={styles.empty}>No topics match this search. Try another technology or AI subject.</Text>}
-      </> : showDemo ? <View style={styles.demoNotice}><Text style={styles.demoTitle}>DEMO CONTENT</Text><Text style={styles.muted}>These bundled artwork cards are layout samples, not published courses or playable videos.</Text><View style={styles.demoRow}>{demoCourses.slice(0, 3).map((course) => <View key={course.id} style={styles.demoCard}><Image source={course.thumbnail} style={styles.demoImage} /><Text style={styles.demoLabel}>DEMO</Text><Text style={styles.cardTitle} numberOfLines={2}>{course.title}</Text></View>)}</View><Pressable accessibilityRole="button" onPress={() => router.push('/video-player-test')} style={styles.testLink}><Text style={styles.testLinkText}>Open licensed video playback test</Text></Pressable></View> : !category ? <Text style={styles.empty}>Select a topic to see its available lessons.</Text> : null}
+      </> : showDemo ? <View style={styles.demoNotice}><Text style={styles.demoTitle}>DEMO CONTENT</Text><Text style={styles.muted}>These bundled artwork cards are layout samples, not published courses or playable videos.</Text><View style={styles.demoRow}>{demoCourses.slice(0, 3).map((course) => <View key={course.id} style={styles.demoCard}><Image source={course.thumbnail} style={styles.demoImage} /><Text style={styles.demoLabel}>DEMO</Text><Text style={styles.cardTitle} numberOfLines={3}>{course.title}</Text></View>)}</View><Pressable accessibilityRole="button" onPress={() => router.push('/video-player-test')} style={styles.testLink}><Text style={styles.testLinkText}>Open licensed video playback test</Text></Pressable></View> : !category ? <Text style={styles.empty}>Select a topic to see its available lessons.</Text> : null}
     </ScrollView>
     <View style={[styles.nav, { bottom: insets.bottom + (Platform.OS === 'web' ? 25 : 5) }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Home" style={styles.navItem}><Home color="#078ff5" fill="#078ff5" size={25} /><Text style={styles.navActive}>Home</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Explore topics" onPress={() => router.push('/explore')} style={styles.navItem}><Compass color="#f4f6fb" size={25} /><Text style={styles.navText}>Explore</Text></Pressable>
-      <View style={styles.navItem}><SquarePlay color="#f4f6fb" size={25} /><Text style={styles.navText}>Library</Text></View>
-      <View style={styles.navItem}><UserRound color="#f4f6fb" size={25} /><Text style={styles.navText}>Profile</Text></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Library" onPress={() => router.push('/library')} style={styles.navItem}><SquarePlay color="#f4f6fb" size={25} /><Text style={styles.navText}>Library</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => router.push('/profile')} style={styles.navItem}><UserRound color="#f4f6fb" size={25} /><Text style={styles.navText}>Profile</Text></Pressable>
     </View>
   </SafeAreaView>;
 }
