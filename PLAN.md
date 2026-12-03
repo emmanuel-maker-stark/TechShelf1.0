@@ -1,6 +1,22 @@
 # TechShelf — Product and Implementation Plan
 
-**Status:** Interview complete; this document records the agreed v1 and the implementation sequence. No application code has been written yet.
+**Status (2026-12-01):** Product scope is agreed and implementation is in progress. The initial Expo app, Home and Explore screens, navigation components, video catalog, Library route, and a local Library data provider are present. The existing repository also has uncommitted app and design changes; treat them as active work and preserve them. Build, lint, type-check, and device validation have not been confirmed by this plan update.
+
+## Current project state and next actions
+
+This plan now tracks the actual repository rather than the original pre-implementation state:
+
+- The app lives in `satowork/` and its manifest currently targets Expo SDK `~58.1.0`, Expo Router `~58.0.33`, React Native `0.88.1`, React `19.3.0`, and NativeWind `4.2.7`. Use the checked-in manifest and lockfile as the source of truth; the earlier SDK 57 compatibility assumptions below are historical and must not be used to downgrade the app.
+- The repository contains Home, Explore, Library, collection, learning, and player-test routes, plus category tabs, library search, a video catalog, and a library data provider. This confirms a working implementation baseline exists; it does not establish that every agreed product flow is complete.
+- The working tree currently includes uncommitted changes in the app and design assets. Review and preserve those changes before making implementation edits; do not reset, overwrite, or discard them.
+- The current package scripts provide `npm run lint`, `npx tsc --noEmit`, `npx expo-doctor`, `npm run web`, and Android launch/build commands. No test script is configured.
+
+### Immediate next steps
+
+1. Review the in-progress Home, Explore, and Library changes against the agreed v1 scope and record any incomplete or placeholder behavior.
+2. Run lint, TypeScript, and Expo Doctor from `satowork/`; resolve failures against the existing Expo 58 dependency set without changing the agreed product scope.
+3. Launch the current app and verify navigation, Home discovery, Explore search, Library state, and video playback on the available web/emulator/device targets. Record which targets were actually verified.
+4. Update the phase checklist below from observed results. Then continue with the highest-priority missing product flow rather than rebuilding the already-present app foundation.
 
 ## 1. Product summary
 
@@ -218,20 +234,19 @@ Use stable IDs, owner scope, timestamps, and explicit indexes. The exact Convex 
 
 ## 10. Implementation sequence and gates
 
-### Phase 0 — Compatibility and compliance spike
+### Phase 0 — Verify the existing foundation
 
-1. Create the minimal Expo SDK 57 / Expo Router 57 / NativeWind 4 setup with exact pins and a committed lockfile.
-2. Confirm the Android New Architecture and peer dependency compatibility required by the selected packages.
-3. Add only the native tabs shell, one NativeWind-styled screen, Clerk/Convex providers, and an official YouTube embedded player proof of concept.
-4. Run dependency checks: Expo install compatibility check, Expo Doctor, package-manager lockfile integrity, and TypeScript/lint checks.
-5. Build and smoke-test on an Android emulator: launch, native tab navigation, NativeWind styles, and player initialization.
-6. Test Google sign-in and YouTube playback on a physical Android device with the app’s real package ID and signing configuration.
-7. **Gate:** do not implement additional product features until all dependency checks and required Android builds/smoke tests pass. If the selected native-tabs API blocks the build or has unacceptable defects, pause and return with evidence before changing the agreed navigation choice.
+1. Keep the existing Expo SDK 58 / Expo Router / NativeWind application; do not recreate the starter or downgrade dependencies to match the original SDK 57 spike.
+2. Check the committed lockfile against the current manifest, then run Expo dependency validation, Expo Doctor, TypeScript, and lint checks.
+3. Build or launch the existing app on available targets and verify current navigation, styles, and video-player behavior. Record platform-specific results; do not infer Android readiness from a web run.
+4. Review the existing YouTube player implementation against the agreed policy requirements before treating playback as complete.
+5. **Gate:** fix foundation failures before adding another product slice. Preserve uncommitted work and report any package or native API changes before making them.
 
-### Phase 1 — Product foundation
+### Phase 1 — Complete product foundation gaps
 
-- Establish project structure, theme tokens, reusable video/playlist cards, native tabs, onboarding, and empty/loading/error patterns.
-- Add SQLite local schema and migrations for anonymous data; keep account scoping explicit.
+- Reuse the existing routes, theme, category tabs, catalog, and Library provider; identify missing onboarding, reusable states, and persistence behavior before adding replacements.
+- Confirm the actual storage implementation and durability of anonymous Library data. Add or revise local schema only if the current provider does not meet the agreed persistence requirements.
+- Keep account scoping explicit if and when account sync is reintroduced.
 
 ### Phase 2 — Authentication and sync
 
@@ -299,14 +314,7 @@ Use stable IDs, owner scope, timestamps, and explicit indexes. The exact Convex 
 
 ## 13. Version pins and references
 
-The compatibility strategy is the latest stable combination documented for NativeWind support, rather than SDK 58 with an unverified NativeWind stable pairing:
-
-- Expo SDK package: **57.0.32**
-- Expo Router: **57.0.30**
-- NativeWind: **4.2.7**
-- React Native and React: use the Expo SDK 57 compatibility pair and pin the resolved exact versions in the manifest and lockfile.
-- NativeWind v4 uses Tailwind CSS 3; pin the exact compatible Tailwind CSS and supporting native package versions selected by Expo’s SDK 57 dependency map.
-- Expo Router native tabs in SDK 57 use the **unstable** native-tabs entry point. This is an explicit accepted exception; test it in Phase 0 and do not silently substitute a different navigator.
+The active dependency baseline is the current `satowork/package.json` and lockfile. At the time of this update it uses Expo `~58.1.0`, Expo Router `~58.0.33`, React Native `0.88.1`, React `19.3.0`, and NativeWind `4.2.7`, with Tailwind CSS `3.4.17`. Preserve the lockfile-resolved versions; check Expo compatibility before changing the Expo family. The earlier SDK 57 pins and native-tabs exception described in previous versions of this plan are superseded and should not guide implementation.
 
 References:
 
