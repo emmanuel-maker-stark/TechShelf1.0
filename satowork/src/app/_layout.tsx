@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LibraryDataProvider } from '@/providers/library-data-provider';
 import { NotificationProvider } from '@/providers/notification-provider';
 import { ProfilePreferencesProvider } from '@/providers/profile-preferences-provider';
+import { CreatorAuthProvider } from '@/providers/creator-auth-provider';
 import {
   TECHSHELF_APP_FRAME_ASPECT,
   TECHSHELF_APP_FRAME_HEIGHT,
@@ -92,6 +93,12 @@ function AppRoutes() {
                   <Stack.Screen name="library" />
                   <Stack.Screen name="profile" />
                   <Stack.Screen name="creator-studio" />
+                  <Stack.Screen name="create-creator-account" />
+                  <Stack.Screen name="verify-creator-email" />
+                  <Stack.Screen name="creator-sign-in" />
+                  <Stack.Screen name="creator-forgot-password" />
+                  <Stack.Screen name="creator-reset-password" />
+                  <Stack.Screen name="creator-dashboard" />
                   <Stack.Screen name="profile-settings" />
                 </Stack>
                 {showLaunchSplash && (
@@ -153,5 +160,9 @@ const styles = StyleSheet.create({
 });
 
 export default function RootLayout() {
-  return <AppRoutes />;
+  return (
+    <CreatorAuthProvider>
+      <AppRoutes />
+    </CreatorAuthProvider>
+  );
 }

@@ -2,8 +2,11 @@ import { router } from 'expo-router';
 import { ArrowLeft, BarChart3, Camera, ChevronRight, CircleUserRound, Clapperboard, FileVideo2, Sparkles } from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { api } from '../../convex/_generated/api';
+import { useQuery } from 'convex/react';
 import { TECHSHELF_APP_FRAME_ASPECT } from '@/constants/app-frame';
 import { useSafeBack } from '@/hooks/use-safe-back';
+import { useCreatorAuth } from '@/providers/creator-auth-provider';
 
 const benefits = [
   { label: 'Upload educational videos', icon: FileVideo2 },
@@ -15,6 +18,7 @@ const benefits = [
 export default function CreatorStudioScreen() {
   const safeBack = useSafeBack('/profile');
   const { width, height } = useWindowDimensions();
+  const { authClient } = useCreatorAuth();
   const frameWidth = Platform.OS === 'web' ? Math.min(width, height * TECHSHELF_APP_FRAME_ASPECT) : width;
 
   return (
@@ -43,18 +47,20 @@ export default function CreatorStudioScreen() {
             ))}
           </View>
 
-          <View style={styles.setupNotice}>
-            <Sparkles color="#08d5e8" size={18} />
-            <View style={styles.noticeCopy}>
-              <Text style={styles.noticeTitle}>Creator accounts are not configured yet</Text>
-              <Text style={styles.noticeText}>Sign-in and account creation will become available after a secure creator authentication backend is connected. Your learner access remains unchanged.</Text>
+          {authClient ? <CreatorAuthNotice /> : (
+            <View style={styles.setupNotice}>
+              <Sparkles color="#08d5e8" size={18} />
+              <View style={styles.noticeCopy}>
+                <Text style={styles.noticeTitle}>Creator service unavailable</Text>
+                <Text style={styles.noticeText}>Creator authentication is not connected in this build. Your learner access remains unchanged.</Text>
+              </View>
             </View>
-          </View>
+          )}
 
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: true }} disabled style={[styles.actionButton, styles.disabledButton]}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/creator-sign-in')} style={styles.actionButton}>
             <Text style={styles.actionText}>Sign In</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: true }} disabled style={[styles.actionButton, styles.secondaryButton, styles.disabledButton]}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/create-creator-account')} style={[styles.actionButton, styles.secondaryButton]}>
             <Text style={[styles.actionText, styles.secondaryText]}>Create Creator Account</Text>
           </Pressable>
 
@@ -65,6 +71,20 @@ export default function CreatorStudioScreen() {
       </View>
     </SafeAreaView>
   );
+}
+
+function CreatorAuthNotice() {
+  const availability = useQuery(api.auth.getCreatorAuthAvailability);
+  if (availability === undefined) {
+    return <View style={styles.setupNotice}><Sparkles color="#08d5e8" size={18} /><View style={styles.noticeCopy}><Text style={styles.noticeTitle}>Connecting Creator Studio</Text><Text style={styles.noticeText}>Checking the secure account and email configuration.</Text></View></View>;
+  }
+  if (!availability.emailDeliveryEnabled) {
+    return <View style={styles.setupNotice}><Sparkles color="#08d5e8" size={18} /><View style={styles.noticeCopy}><Text style={styles.noticeTitle}>Email setup needs attention</Text><Text style={styles.noticeText}>New accounts, verification and password recovery are paused until the Resend API key is verified and email delivery is enabled. Existing creator sign-in and learner access remain available.</Text></View></View>;
+  }
+  if (availability.emailTestMode) {
+    return <View style={styles.setupNotice}><Sparkles color="#08d5e8" size={18} /><View style={styles.noticeCopy}><Text style={styles.noticeTitle}>Resend test mode is active</Text><Text style={styles.noticeText}>Email actions are limited to {availability.testRecipient ?? 'the supported test recipient'}; messages do not reach arbitrary inboxes.</Text></View></View>;
+  }
+  return null;
 }
 
 const styles = StyleSheet.create({
@@ -87,7 +107,6 @@ const styles = StyleSheet.create({
   noticeText: { color: '#aebed0', fontSize: 11, lineHeight: 16 },
   actionButton: { width: '100%', minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: '#087f9e', marginTop: 11 },
   secondaryButton: { backgroundColor: '#071827', borderWidth: 1, borderColor: '#29465f' },
-  disabledButton: { opacity: 0.48 },
   actionText: { color: '#f0fcff', fontSize: 13, lineHeight: 18, fontWeight: '700' },
   secondaryText: { color: '#cad9e7' },
   returnButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, marginTop: 5 },

@@ -5,5 +5,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: config.name ?? "TechShelf1.0",
     slug: config.slug ?? "techshelf1-0",
+    plugins: [...(config.plugins ?? []), "expo-secure-store"],
   };
 };
