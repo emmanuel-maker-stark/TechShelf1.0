@@ -214,7 +214,39 @@ export const pruneExpired = internalMutation({
     const expired = await ctx.db.query('contentItems')
       .withIndex('by_expires_at', (q) => q.lt('expiresAt', Date.now()))
       .take(100);
-    for (const item of expired) await ctx.db.delete(item._id);
+    for (const item of expired) {
+      if (item.provider === 'youtube') {
+        // Keep the stable internal ID so local Library references can show an
+        // unavailable state, while removing expired YouTube API metadata.
+        await ctx.db.patch(item._id, {
+          externalId: `expired:${item._id}`,
+          title: 'Unavailable video',
+          searchText: '',
+          description: 'This provider item expired and must be rediscovered before it can be shown again.',
+          thumbnailUrl: undefined,
+          creatorName: undefined,
+          creatorId: undefined,
+          sourceUrl: 'https://www.youtube.com',
+          playbackKind: 'external-link',
+          playbackUrl: undefined,
+          youtubeVideoId: undefined,
+          durationSeconds: undefined,
+          publishedAt: undefined,
+          language: undefined,
+          license: undefined,
+          attribution: undefined,
+          embedAllowed: undefined,
+          madeForKids: undefined,
+          regionBlocked: undefined,
+          status: 'unavailable',
+          featured: false,
+          reviewNote: undefined,
+          lastVerifiedAt: Date.now(),
+          expiresAt: Number.MAX_SAFE_INTEGER,
+          updatedAt: Date.now(),
+        });
+      }
+    }
     return expired.length;
   },
 });
@@ -300,5 +332,13 @@ export const runDaily = internalAction({
 
 export const cleanupExpired = internalAction({
   args: {},
-  handler: async (ctx) => ctx.runMutation(pruneExpiredRef, {}),
+  handler: async (ctx) => {
+    let deletedMetadata = 0;
+    let batch = 100;
+    while (batch === 100 && deletedMetadata < 5_000) {
+      batch = await ctx.runMutation(pruneExpiredRef, {});
+      deletedMetadata += batch;
+    }
+    return { expiredItemsScrubbed: deletedMetadata, reachedDailyLimit: deletedMetadata >= 5_000 };
+  },
 });
