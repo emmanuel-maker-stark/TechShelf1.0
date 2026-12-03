@@ -59,5 +59,10 @@
     "lint": "expo lint",
     "start:dev-client": "expo start --dev-client --tunnel --clear --port 19007"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "convex@1.49.0": {
+      "ws": "8.23.0"
+    }
+  }
 }
